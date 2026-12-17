@@ -546,6 +546,9 @@ stage('patches', """
     git clone https://github.com/desktop-app/patches.git
     cd patches
     git checkout cb0462cbe5e54f7db94d91a5986ecd32ce65943b
+win_mac:
+    git fetch --depth=1 origin c2ad9cf4cd6dcc0f91178516262f28b1d2c692b1
+    git checkout FETCH_HEAD -- wallet-engine.patch tdesktop_rust
 mac:
     sed -i '' "s/10.13/$MACOSX_DEPLOYMENT_TARGET/g" macos_meson_*.txt
     git clone https://github.com/desktop-app/qt6_highsierra_patches.git qt6_highsierra
@@ -2098,6 +2101,8 @@ stage('tmarkdown', """
 stage('tdesktop_rust', """
 version: 3.""" + tlottieRevision + '.' + walletEngineRevision + '.' + tinyasrRevision + '.' + tinylidRevision + '.' + tmathRevision + '.' + tmarkdownRevision + """
 depends:patches/wallet-engine.patch
+depends:patches/tdesktop_rust/Cargo.toml
+depends:patches/tdesktop_rust/Cargo.lock
 win:
     SET "RUSTUP_HOME=%THIRDPARTY_DIR%\\rust\\rustup"
     SET "CARGO_HOME=%THIRDPARTY_DIR%\\rust\\cargo"
@@ -2123,13 +2128,9 @@ win:
     echo pub use ::tinylid;>> src\\lib.rs
     echo pub use ::tmath_c;>> src\\lib.rs
     echo pub use ::tmarkdown_c;>> src\\lib.rs
-    cargo add --path ..\\tlottie --features c-api
-    cargo add --path ..\\wallet-engine
-    cargo add --path ..\\tinyasr --features c-api
-    cargo add --path ..\\tinylid --features c-api
-    cargo add --path ..\\tmath\\ffi
-    cargo add --path ..\\tmarkdown\\ffi
-    cargo rustc --lib --release ^
+    copy /Y ..\\patches\\tdesktop_rust\\Cargo.toml .
+    copy /Y ..\\patches\\tdesktop_rust\\Cargo.lock .
+    cargo rustc --locked --lib --release ^
         --crate-type staticlib --crate-type cdylib ^
         %RUST_BUILD_STD% ^
         --target %RUST_TARGET% ^
@@ -2164,14 +2165,9 @@ mac:
     cargo new --lib --vcs none tdesktop_rust
     cd tdesktop_rust
     printf 'pub use ::tlottie;\\npub use ::wallet_engine;\\npub use ::tinyasr;\\npub use ::tinylid;\\npub use ::tmath_c;\\npub use ::tmarkdown_c;\\n' > src/lib.rs
-    cargo add --path ../tlottie --features c-api
-    cargo add --path ../wallet-engine
-    cargo add --path ../tinyasr --features c-api
-    cargo add --path ../tinylid --features c-api
-    cargo add --path ../tmath/ffi
-    cargo add --path ../tmarkdown/ffi
+    cp ../patches/tdesktop_rust/Cargo.toml ../patches/tdesktop_rust/Cargo.lock .
     buildOneArch() {
-        cargo rustc --lib --release \\
+        cargo rustc --locked --lib --release \\
             --crate-type staticlib --crate-type cdylib \\
             --target $1 \\
             --config "profile.release.opt-level='z'" \\
